@@ -18,3 +18,8 @@ This engine does not extract media streams from YouTube, TikTok, Instagram or ot
 ## Build
 
 Open the project in Android Studio with JDK 17 and Gradle 8.9 or run the included GitHub Actions workflow (`Build APK`). The workflow runs unit tests and assembles the debug APK.
+
+## Stage 6.3 — Browser to FatiTube player
+- Browser navigation to a supported direct HTTPS media file (MP4/WebM/M4V/MOV/MP3/M4A/AAC/OGG/WAV/FLAC) is routed to the in-app Media3 player.
+- When a supported direct media file is detected in a page, the browser shows a media panel with quick Play and file-list actions.
+- The file picker disables Play for unsupported or restricted platform URLs. Platform pages such as YouTube remain webpages; this app does not extract protected streams or bypass platform restrictions.

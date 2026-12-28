@@ -44,6 +44,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.fatitube.app.MainViewModel
 import com.fatitube.app.Urls
+import com.fatitube.app.VideoEngine
 
 private val sites = listOf(
     "YouTube" to "https://m.youtube.com",
@@ -148,7 +149,10 @@ fun BrowserScreen(vm: MainViewModel, onPlay: (String) -> Unit) {
                 found.forEach { (url, name) ->
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Text(name, Modifier.weight(1f), maxLines = 2)
-                        IconButton(onClick = { choose = false; onPlay(url) }) {
+                        IconButton(
+                            onClick = { choose = false; onPlay(url) },
+                            enabled = VideoEngine.resolve(url) != null
+                        ) {
                             Icon(Icons.Rounded.PlayArrow, "Putar $name")
                         }
                         IconButton(onClick = {
@@ -198,8 +202,23 @@ fun BrowserScreen(vm: MainViewModel, onPlay: (String) -> Unit) {
                         settings.allowContentAccess = false
                         webViewClient = object : WebViewClient() {
                             // Skema seperti intent:// atau market:// diabaikan agar tidak crash.
-                            override fun shouldOverrideUrlLoading(v: WebView, r: WebResourceRequest) =
-                                r.url.scheme !in listOf("http", "https")
+                            override fun shouldOverrideUrlLoading(v: WebView, r: WebResourceRequest): Boolean {
+                                val target = r.url.toString()
+                                // Buka berkas media langsung di pemutar FatiTube, bukan di halaman WebView.
+                                if (VideoEngine.resolve(target) != null) {
+                                    v.post { onPlay(target) }
+                                    return true
+                                }
+                                return r.url.scheme !in listOf("http", "https")
+                            }
+                            @Deprecated("Deprecated in Android WebView API")
+                            override fun shouldOverrideUrlLoading(v: WebView, url: String): Boolean {
+                                if (VideoEngine.resolve(url) != null) {
+                                    v.post { onPlay(url) }
+                                    return true
+                                }
+                                return !url.startsWith("https://") && !url.startsWith("http://")
+                            }
                             override fun onPageStarted(v: WebView, url: String, icon: Bitmap?) {
                                 address = url
                                 BrowserHistory.add(activity.applicationContext, url)
@@ -259,12 +278,37 @@ fun BrowserScreen(vm: MainViewModel, onPlay: (String) -> Unit) {
             )
         }
         if (found.isNotEmpty() && !Media.blocked(address)) {
-            ExtendedFloatingActionButton(
-                onClick = { choose = true },
-                modifier = Modifier.align(Alignment.BottomEnd).padding(12.dp),
-                icon = { Icon(Icons.Rounded.Download, null) },
-                text = { Text("Unduh (${found.size})") }
-            )
+            Glass(
+                Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(10.dp),
+                corner = 20.dp
+            ) {
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Media terdeteksi", style = MaterialTheme.typography.titleSmall)
+                        Text(
+                            "${found.size} berkas dari halaman ini",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    TextButton(onClick = { choose = true }) {
+                        Icon(Icons.Rounded.VideoLibrary, null)
+                        Spacer(Modifier.width(5.dp))
+                        Text("Lihat")
+                    }
+                    Button(onClick = {
+                        val playable = found.lastOrNull { VideoEngine.resolve(it.first) != null }
+                        if (playable != null) onPlay(playable.first) else choose = true
+                    }) {
+                        Icon(Icons.Rounded.PlayArrow, null)
+                        Spacer(Modifier.width(4.dp))
+                        Text("Putar")
+                    }
+                }
+            }
         }
         }
     }
