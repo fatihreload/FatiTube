@@ -141,34 +141,116 @@ private fun NavBar(selected: Tab, onSelect: (Tab) -> Unit) {
 @Composable
 private fun SettingsScreen(vm: MainViewModel) {
     val context = androidx.compose.ui.platform.LocalContext.current.applicationContext
-    ThemePicker(vm)
-    Spacer(Modifier.height(12.dp))
-    Glass(Modifier.fillMaxWidth()) {
-        Row(Modifier.fillMaxWidth().padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text("AdBlock Browser", fontWeight = FontWeight.SemiBold)
-                Text("Blokir domain iklan dan pelacak yang dikenal.", style = MaterialTheme.typography.bodySmall)
-            }
-            Switch(checked = vm.adBlockEnabled, onCheckedChange = vm::updateAdBlock)
-        }
-        Text("Catatan: pemblokiran ini tidak menjamin iklan video YouTube hilang. Iklan yang disajikan langsung oleh platform tidak selalu dapat difilter.",
-            Modifier.padding(start = 18.dp, end = 18.dp, bottom = 16.dp), style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant)
-    }
-    Spacer(Modifier.height(12.dp))
     var refresh by remember { mutableIntStateOf(0) }
     val history = remember(refresh) { BrowserHistory.list(context) }
-    Glass(Modifier.fillMaxWidth()) {
-        Row(Modifier.fillMaxWidth().padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text("Riwayat browser", fontWeight = FontWeight.SemiBold)
-                Text("${history.size} halaman terakhir", style = MaterialTheme.typography.bodySmall)
+
+    Column(
+        Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        SettingsHeading("Tampilan", "Atur tampilan FatiTube")
+        ThemePicker(vm)
+
+        SettingsHeading("Privasi dan keamanan", "Kontrol perlindungan saat menjelajah")
+        Glass(Modifier.fillMaxWidth()) {
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 16.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(Icons.Rounded.Shield, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(28.dp))
+                Spacer(Modifier.width(14.dp))
+                Column(Modifier.weight(1f)) {
+                    Text("AdBlock Browser", fontWeight = FontWeight.SemiBold)
+                    Text("Blokir permintaan dari domain iklan yang dikenal.", style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                Switch(checked = vm.adBlockEnabled, onCheckedChange = vm::updateAdBlock)
             }
-            TextButton(onClick = { BrowserHistory.clear(context); refresh++ }) { Text("Hapus") }
+            HorizontalDivider(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.10f))
+            Column(Modifier.padding(horizontal = 18.dp, vertical = 13.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Rounded.Info, null, modifier = Modifier.size(17.dp), tint = MaterialTheme.colorScheme.secondary)
+                    Spacer(Modifier.width(8.dp))
+                    Text("Tentang pemblokiran", style = MaterialTheme.typography.labelLarge)
+                }
+                Spacer(Modifier.height(5.dp))
+                Text(
+                    "Filter bekerja pada permintaan domain iklan dan pelacak di browser FatiTube. Iklan video YouTube yang terintegrasi dengan streaming tidak dijamin terblokir.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
         }
-        history.take(12).forEach { visit ->
-            Text(visit.title.ifBlank { visit.url }, Modifier.padding(horizontal = 18.dp, vertical = 7.dp),
-                maxLines = 1, style = MaterialTheme.typography.bodySmall)
+
+        SettingsHeading("Browser", "Riwayat dan aktivitas penjelajahan")
+        Glass(Modifier.fillMaxWidth()) {
+            Row(
+                Modifier.fillMaxWidth().padding(start = 18.dp, end = 10.dp, top = 14.dp, bottom = 12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(Icons.Rounded.History, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(26.dp))
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text("Riwayat browser", fontWeight = FontWeight.SemiBold)
+                    Text("${history.size} halaman tersimpan", style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                TextButton(
+                    onClick = { BrowserHistory.clear(context); refresh++ },
+                    enabled = history.isNotEmpty()
+                ) { Text("Hapus") }
+            }
+            if (history.isEmpty()) {
+                Text("Belum ada riwayat penjelajahan.", Modifier.padding(start = 18.dp, end = 18.dp, bottom = 16.dp),
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            } else {
+                history.take(5).forEach { visit ->
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Rounded.Language, null, modifier = Modifier.size(17.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Spacer(Modifier.width(10.dp))
+                        Text(visit.title.ifBlank { visit.url }, maxLines = 1, style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+            }
+        }
+
+        SettingsHeading("Penyimpanan dan download", "Informasi penyimpanan lokal")
+        Glass(Modifier.fillMaxWidth()) {
+            SettingsInfoRow(Icons.Rounded.Download, "Lokasi unduhan", "Penyimpanan unduhan Android")
+            HorizontalDivider(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.10f))
+            SettingsInfoRow(Icons.Rounded.Storage, "Database", "Data disimpan secara lokal di perangkat")
+        }
+
+        SettingsHeading("Tentang", "Informasi aplikasi")
+        Glass(Modifier.fillMaxWidth()) {
+            SettingsInfoRow(Icons.Rounded.PlayCircle, "FatiTube", "Versi 0.5 · Android")
+            HorizontalDivider(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.10f))
+            SettingsInfoRow(Icons.Rounded.Security, "Privasi", "Tidak menggunakan server akun sendiri")
+        }
+        Spacer(Modifier.height(8.dp))
+    }
+}
+
+@Composable
+private fun SettingsHeading(title: String, subtitle: String) {
+    Column(Modifier.padding(start = 4.dp, top = 2.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+        Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun SettingsInfoRow(icon: ImageVector, title: String, detail: String) {
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 15.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(icon, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(25.dp))
+        Spacer(Modifier.width(14.dp))
+        Column {
+            Text(title, fontWeight = FontWeight.SemiBold)
+            Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
