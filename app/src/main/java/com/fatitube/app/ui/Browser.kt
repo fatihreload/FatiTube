@@ -5,6 +5,7 @@ import android.os.Build
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import com.fatitube.app.Downloads
@@ -76,12 +77,77 @@ private fun SearchField(value: String, hint: String, onChange: (String) -> Unit,
 @Composable
 fun HomeSearch(open: (String) -> Unit) {
     var query by remember { mutableStateOf("") }
-    Glass(Modifier.fillMaxWidth()) {
-        SearchField(query, "Cari video di YouTube", { query = it }) { open(Urls.videoSearch(query)) }
+    var category by remember { mutableStateOf("Cari") }
+    val categories = listOf("Cari", "YouTube", "Musik", "Lainnya")
+
+    fun search() {
+        val q = query.trim()
+        when (category) {
+            "YouTube" -> open(if (q.isBlank()) "https://m.youtube.com" else Urls.videoSearch(q))
+            "Musik" -> open(if (q.isBlank()) "https://music.youtube.com" else "https://music.youtube.com/search?q=" + android.net.Uri.encode(q))
+            "Lainnya" -> open(if (q.isBlank()) "https://www.tiktok.com" else "https://www.google.com/search?q=" + android.net.Uri.encode(q))
+            else -> open(if (q.isBlank()) "https://www.google.com" else "https://www.google.com/search?q=" + android.net.Uri.encode(q))
+        }
     }
-    Glass(Modifier.fillMaxWidth()) {
-        Row(Modifier.fillMaxWidth().padding(8.dp), Arrangement.SpaceEvenly) {
-            sites.forEach { (name, url) -> TextButton({ open(url) }) { Text(name) } }
+
+    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+        Row(Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 18.dp), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+            categories.forEach { item ->
+                val selected = category == item
+                Column(Modifier.weight(1f).clip(RoundedCornerShape(18.dp)).clickable { category = item }.padding(vertical = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(item, style = MaterialTheme.typography.titleSmall, color = if (selected) MaterialTheme.colorScheme.onBackground else MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = if (selected) androidx.compose.ui.text.font.FontWeight.Bold else androidx.compose.ui.text.font.FontWeight.Medium)
+                    Spacer(Modifier.height(8.dp))
+                    Box(Modifier.width(if (selected) 34.dp else 0.dp).height(3.dp).clip(RoundedCornerShape(4.dp)).background(MaterialTheme.colorScheme.primary))
+                }
+            }
+        }
+
+        Spacer(Modifier.height(42.dp))
+        Text("FatiTube", style = MaterialTheme.typography.displaySmall, fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold, color = MaterialTheme.colorScheme.primary)
+        Text(when (category) { "YouTube" -> "Temukan video favoritmu"; "Musik" -> "Temukan musik dan audio"; "Lainnya" -> "Jelajahi berbagai platform"; else -> "Cari video, musik, dan lainnya" }, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp))
+
+        Spacer(Modifier.height(38.dp))
+        Glass(Modifier.fillMaxWidth(), corner = 30.dp) {
+            Row(Modifier.fillMaxWidth().padding(start = 14.dp, end = 8.dp, top = 7.dp, bottom = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Rounded.Search, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(24.dp))
+                TextField(value = query, onValueChange = { query = it }, modifier = Modifier.weight(1f), placeholder = { Text(when (category) { "YouTube" -> "Cari video YouTube"; "Musik" -> "Cari musik atau lagu"; "Lainnya" -> "Cari di web"; else -> "Apa yang ingin kamu cari?" }) }, singleLine = true, keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search), keyboardActions = KeyboardActions(onSearch = { search() }), colors = TextFieldDefaults.colors(focusedContainerColor = Color.Transparent, unfocusedContainerColor = Color.Transparent, focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent))
+                FilledIconButton(onClick = { search() }, modifier = Modifier.size(48.dp)) { Icon(Icons.Rounded.Search, contentDescription = "Cari") }
+            }
+        }
+
+        Spacer(Modifier.height(24.dp))
+        when (category) {
+            "YouTube" -> HomeShortcut(Icons.Rounded.PlayCircle, "Buka YouTube") { open("https://m.youtube.com") }
+            "Musik" -> HomeShortcut(Icons.Rounded.MusicNote, "Buka YouTube Music") { open("https://music.youtube.com") }
+            "Lainnya" -> Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                HomeShortcut(Icons.Rounded.MusicVideo, "TikTok", Modifier.weight(1f)) { open("https://www.tiktok.com") }
+                HomeShortcut(Icons.Rounded.CameraAlt, "Instagram", Modifier.weight(1f)) { open("https://www.instagram.com") }
+            }
+            else -> Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                HomeShortcut(Icons.Rounded.PlayCircle, "YouTube", Modifier.weight(1f)) { open("https://m.youtube.com") }
+                HomeShortcut(Icons.Rounded.MusicNote, "Musik", Modifier.weight(1f)) { category = "Musik" }
+                HomeShortcut(Icons.Rounded.Explore, "Lainnya", Modifier.weight(1f)) { category = "Lainnya" }
+            }
+        }
+
+        Spacer(Modifier.height(72.dp))
+        Glass(Modifier.fillMaxWidth(), corner = 22.dp) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Rounded.Shield, null, tint = MaterialTheme.colorScheme.secondary)
+                Spacer(Modifier.width(10.dp))
+                Text("Jelajahi dengan FatiTube", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+    }
+}
+
+@Composable
+private fun HomeShortcut(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    Glass(modifier, corner = 20.dp) {
+        TextButton(onClick = onClick, modifier = Modifier.fillMaxWidth(), contentPadding = PaddingValues(horizontal = 8.dp, vertical = 14.dp)) {
+            Icon(icon, null, tint = MaterialTheme.colorScheme.primary)
+            Spacer(Modifier.width(6.dp))
+            Text(label, maxLines = 1, style = MaterialTheme.typography.labelMedium)
         }
     }
 }
