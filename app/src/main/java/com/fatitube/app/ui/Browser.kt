@@ -1,0 +1,196 @@
+package com.fatitube.app.ui
+
+import android.annotation.SuppressLint
+import android.app.Activity
+import android.graphics.Bitmap
+import android.os.Bundle
+import android.view.View
+import android.view.ViewGroup
+import android.webkit.*
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.ArrowForward
+import androidx.compose.material.icons.rounded.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.fatitube.app.MainViewModel
+import com.fatitube.app.Urls
+
+private val sites = listOf(
+    "YouTube" to "https://m.youtube.com",
+    "TikTok" to "https://www.tiktok.com",
+    "Instagram" to "https://www.instagram.com"
+)
+
+@Composable
+private fun SearchField(value: String, hint: String, onChange: (String) -> Unit, onGo: () -> Unit) {
+    val focus = LocalFocusManager.current
+    TextField(
+        value, onChange, Modifier.fillMaxWidth(),
+        placeholder = { Text(hint) },
+        leadingIcon = { Icon(Icons.Rounded.Search, null) },
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
+        keyboardActions = KeyboardActions(onGo = {
+            if (value.isNotBlank()) { focus.clearFocus(); onGo() }
+        }),
+        colors = TextFieldDefaults.colors(
+            focusedContainerColor = Color.Transparent, unfocusedContainerColor = Color.Transparent,
+            focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent
+        )
+    )
+}
+
+@Composable
+fun HomeSearch(open: (String) -> Unit) {
+    var query by remember { mutableStateOf("") }
+    Glass(Modifier.fillMaxWidth()) {
+        SearchField(query, "Cari video di YouTube", { query = it }) { open(Urls.videoSearch(query)) }
+    }
+    Glass(Modifier.fillMaxWidth()) {
+        Row(Modifier.fillMaxWidth().padding(8.dp), Arrangement.SpaceEvenly) {
+            sites.forEach { (name, url) -> TextButton({ open(url) }) { Text(name) } }
+        }
+    }
+}
+
+@SuppressLint("SetJavaScriptEnabled")
+@Composable
+fun BrowserScreen(vm: MainViewModel) {
+    val activity = LocalContext.current as Activity
+    var web by remember { mutableStateOf<WebView?>(null) }
+    var address by remember { mutableStateOf("") }
+    var progress by remember { mutableIntStateOf(100) }
+    var canBack by remember { mutableStateOf(false) }
+    var canForward by remember { mutableStateOf(false) }
+    var generation by remember { mutableIntStateOf(0) }
+    var fullscreen by remember { mutableStateOf<View?>(null) }
+    var fullscreenCallback by remember { mutableStateOf<WebChromeClient.CustomViewCallback?>(null) }
+
+    fun bars(hide: Boolean) {
+        val c = WindowCompat.getInsetsController(activity.window, activity.window.decorView)
+        c.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        if (hide) c.hide(WindowInsetsCompat.Type.systemBars()) else c.show(WindowInsetsCompat.Type.systemBars())
+    }
+    fun exitFullscreen() {
+        val view = fullscreen ?: return
+        (activity.window.decorView as ViewGroup).removeView(view)
+        fullscreen = null
+        fullscreenCallback?.onCustomViewHidden()
+        fullscreenCallback = null
+        bars(false)
+    }
+
+    BackHandler(enabled = canBack || fullscreen != null) {
+        if (fullscreen != null) exitFullscreen() else web?.goBack()
+    }
+
+    val owner = LocalLifecycleOwner.current
+    DisposableEffect(owner, web) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_PAUSE) web?.onPause()
+            if (event == Lifecycle.Event.ON_RESUME) web?.onResume()
+        }
+        owner.lifecycle.addObserver(observer)
+        onDispose { owner.lifecycle.removeObserver(observer) }
+    }
+
+    LaunchedEffect(web, vm.pendingUrl) {
+        val view = web ?: return@LaunchedEffect
+        vm.pendingUrl?.let { view.loadUrl(it); vm.pendingUrl = null }
+    }
+
+    Column(Modifier.fillMaxSize()) {
+        Glass(Modifier.fillMaxWidth(), corner = 22.dp) {
+            SearchField(address, "Cari atau ketik alamat", { address = it }) {
+                web?.loadUrl(Urls.fromInput(address))
+            }
+            Row(Modifier.fillMaxWidth(), Arrangement.SpaceEvenly, Alignment.CenterVertically) {
+                IconButton({ web?.goBack() }, enabled = canBack) {
+                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Kembali")
+                }
+                IconButton({ web?.goForward() }, enabled = canForward) {
+                    Icon(Icons.AutoMirrored.Rounded.ArrowForward, "Maju")
+                }
+                IconButton({ if (progress < 100) web?.stopLoading() else web?.reload() }) {
+                    if (progress < 100) Icon(Icons.Rounded.Close, "Berhenti")
+                    else Icon(Icons.Rounded.Refresh, "Muat ulang")
+                }
+                IconButton({ web?.loadUrl("https://www.google.com") }) { Icon(Icons.Rounded.Home, "Google") }
+            }
+            if (progress < 100) LinearProgressIndicator({ progress / 100f }, Modifier.fillMaxWidth())
+        }
+        Spacer(Modifier.height(8.dp))
+        key(generation) {
+            AndroidView(
+                modifier = Modifier.fillMaxWidth().weight(1f),
+                factory = { context ->
+                    WebView(context).apply {
+                        layoutParams = ViewGroup.LayoutParams(-1, -1)
+                        settings.javaScriptEnabled = true
+                        settings.domStorageEnabled = true
+                        settings.allowFileAccess = false
+                        settings.allowContentAccess = false
+                        webViewClient = object : WebViewClient() {
+                            // Skema seperti intent:// atau market:// diabaikan agar tidak crash.
+                            override fun shouldOverrideUrlLoading(v: WebView, r: WebResourceRequest) =
+                                r.url.scheme !in listOf("http", "https")
+                            override fun onPageStarted(v: WebView, url: String, icon: Bitmap?) { address = url }
+                            override fun doUpdateVisitedHistory(v: WebView, url: String, reload: Boolean) {
+                                address = url
+                                canBack = v.canGoBack()
+                                canForward = v.canGoForward()
+                            }
+                            override fun onRenderProcessGone(v: WebView, d: RenderProcessGoneDetail): Boolean {
+                                vm.webState = null
+                                vm.pendingUrl = address
+                                v.tag = "crash"
+                                web = null
+                                generation++
+                                return true
+                            }
+                        }
+                        webChromeClient = object : WebChromeClient() {
+                            override fun onProgressChanged(v: WebView, p: Int) { progress = p }
+                            override fun onShowCustomView(view: View, callback: CustomViewCallback) {
+                                exitFullscreen()
+                                view.setBackgroundColor(android.graphics.Color.BLACK)
+                                (activity.window.decorView as ViewGroup).addView(view, ViewGroup.LayoutParams(-1, -1))
+                                fullscreen = view
+                                fullscreenCallback = callback
+                                bars(true)
+                            }
+                            override fun onHideCustomView() = exitFullscreen()
+                        }
+                        val restored = vm.webState?.let { restoreState(it) }
+                        if (restored == null && vm.pendingUrl == null) loadUrl("https://www.google.com")
+                        web = this
+                    }
+                },
+                onRelease = { view ->
+                    exitFullscreen()
+                    if (view.tag != "crash") vm.webState = Bundle().also { view.saveState(it) }
+                    view.destroy()
+                }
+            )
+        }
+    }
+}

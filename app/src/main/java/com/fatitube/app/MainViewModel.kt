@@ -17,6 +17,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     )
         private set
 
+    /** Alamat yang menunggu dibuka browser. */
+    var pendingUrl by mutableStateOf<String?>(null)
+    /** Riwayat halaman, agar tidak hilang saat pindah menu. */
+    var webState: android.os.Bundle? = null
+
     fun updateTheme(mode: ThemeMode) {
         themeMode = mode
         prefs.edit().putString("theme", mode.name).apply()

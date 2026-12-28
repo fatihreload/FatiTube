@@ -39,6 +39,8 @@ fun FatiApp(vm: MainViewModel) {
     var tab by rememberSaveable { mutableStateOf(Tab.HOME) }
     BackHandler(enabled = tab != Tab.HOME) { tab = Tab.HOME }
 
+    val open: (String) -> Unit = { vm.pendingUrl = it; tab = Tab.BROWSER }
+
     LiquidBackground {
         Column(Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = 16.dp)) {
             Text(
@@ -49,17 +51,18 @@ fun FatiApp(vm: MainViewModel) {
                 modifier = Modifier.padding(vertical = 14.dp)
             )
             Crossfade(tab, Modifier.weight(1f), label = "tab") { current ->
-                Column(
+                if (current == Tab.BROWSER) BrowserScreen(vm)
+                else Column(
                     Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     when (current) {
                         Tab.HOME -> {
-                            Info(Icons.Rounded.Language, "Jelajahi web", "Buka browser bawaan.") { tab = Tab.BROWSER }
+                            HomeSearch(open)
                             Info(Icons.Rounded.Download, "Unduhan", "Lihat antrean unduhan.") { tab = Tab.DOWNLOAD }
                             Info(Icons.Rounded.VideoLibrary, "Koleksi", "Video dan audio tersimpan.") { tab = Tab.LIBRARY }
                         }
-                        Tab.BROWSER -> Info(Icons.Rounded.Language, "Browser belum aktif", "Hadir di Tahap 2.")
+                        Tab.BROWSER -> Unit
                         Tab.DOWNLOAD -> Info(Icons.Rounded.Download, "Belum ada unduhan", "Download manager hadir di Tahap 3.")
                         Tab.LIBRARY -> Info(Icons.Rounded.VideoLibrary, "Koleksi masih kosong", "Pemutar hadir di Tahap 4.")
                         Tab.SETTINGS -> ThemePicker(vm)
