@@ -13,8 +13,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import org.json.JSONArray
-import org.json.JSONObject
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
@@ -32,32 +30,25 @@ data class Item(
     val etag: String = ""
 )
 
-/** Daftar unduhan. Disimpan sebagai JSON sampai Room dipasang di Tahap 5. */
+/** Daftar unduhan disimpan permanen di SQLite lokal. */
 object Downloads {
     val items = MutableStateFlow<List<Item>>(emptyList())
     private var loaded = false
-    private fun prefs(c: Context) = c.getSharedPreferences("downloads", Context.MODE_PRIVATE)
+    @Volatile private var database: LocalDatabase? = null
+    private fun db(c: Context) = database ?: synchronized(this) {
+        database ?: LocalDatabase(c.applicationContext).also { database = it }
+    }
     fun file(c: Context, i: Item) = File(c.getExternalFilesDir(null) ?: c.filesDir, "${i.id}_${i.name}")
 
     @Synchronized fun load(c: Context) {
         if (loaded) return
         loaded = true
-        val a = JSONArray(prefs(c).getString("list", "[]"))
-        items.value = List(a.length()) { n ->
-            val o = a.getJSONObject(n)
-            Item(o.getString("id"), o.getString("url"), o.getString("name"), o.getString("agent"),
-                Status.valueOf(o.getString("status")), o.getLong("bytes"), o.getLong("total"), o.getString("etag"))
-        }
+        items.value = db(c).readDownloads()
     }
 
     @Synchronized private fun save(c: Context, list: List<Item>) {
         items.value = list
-        val a = JSONArray()
-        list.forEach {
-            a.put(JSONObject().put("id", it.id).put("url", it.url).put("name", it.name).put("agent", it.agent)
-                .put("status", it.status.name).put("bytes", it.bytes).put("total", it.total).put("etag", it.etag))
-        }
-        prefs(c).edit().putString("list", a.toString()).apply()
+        db(c).writeDownloads(list)
     }
 
     fun find(id: String) = items.value.firstOrNull { it.id == id }

@@ -21,6 +21,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     var pendingUrl by mutableStateOf<String?>(null)
     /** Riwayat halaman, agar tidak hilang saat pindah menu. */
     var webState: android.os.Bundle? = null
+    var adBlockEnabled by mutableStateOf(prefs.getBoolean("adblock", true))
+        private set
+
+    fun updateAdBlock(enabled: Boolean) {
+        adBlockEnabled = enabled
+        prefs.edit().putBoolean("adblock", enabled).apply()
+    }
 
     fun updateTheme(mode: ThemeMode) {
         themeMode = mode

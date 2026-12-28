@@ -24,6 +24,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.fatitube.app.MainViewModel
+import com.fatitube.app.BrowserHistory
 import com.fatitube.app.ThemeMode
 
 private enum class Tab(val title: String, val icon: ImageVector) {
@@ -72,7 +73,7 @@ fun FatiApp(vm: MainViewModel) {
                         Tab.BROWSER -> Unit
                         Tab.DOWNLOAD -> DownloadList()
                         Tab.LIBRARY -> Library { playing = it }
-                        Tab.SETTINGS -> ThemePicker(vm)
+                        Tab.SETTINGS -> SettingsScreen(vm)
                     }
                 }
             }
@@ -133,6 +134,41 @@ private fun NavBar(selected: Tab, onSelect: (Tab) -> Unit) {
                     Text(item.title, fontSize = 10.sp, maxLines = 1)
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun SettingsScreen(vm: MainViewModel) {
+    val context = androidx.compose.ui.platform.LocalContext.current.applicationContext
+    ThemePicker(vm)
+    Spacer(Modifier.height(12.dp))
+    Glass(Modifier.fillMaxWidth()) {
+        Row(Modifier.fillMaxWidth().padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("AdBlock Browser", fontWeight = FontWeight.SemiBold)
+                Text("Blokir domain iklan dan pelacak yang dikenal.", style = MaterialTheme.typography.bodySmall)
+            }
+            Switch(checked = vm.adBlockEnabled, onCheckedChange = vm::updateAdBlock)
+        }
+        Text("Catatan: pemblokiran ini tidak menjamin iklan video YouTube hilang. Iklan yang disajikan langsung oleh platform tidak selalu dapat difilter.",
+            Modifier.padding(start = 18.dp, end = 18.dp, bottom = 16.dp), style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+    Spacer(Modifier.height(12.dp))
+    var refresh by remember { mutableIntStateOf(0) }
+    val history = remember(refresh) { BrowserHistory.list(context) }
+    Glass(Modifier.fillMaxWidth()) {
+        Row(Modifier.fillMaxWidth().padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("Riwayat browser", fontWeight = FontWeight.SemiBold)
+                Text("${history.size} halaman terakhir", style = MaterialTheme.typography.bodySmall)
+            }
+            TextButton(onClick = { BrowserHistory.clear(context); refresh++ }) { Text("Hapus") }
+        }
+        history.take(12).forEach { visit ->
+            Text(visit.title.ifBlank { visit.url }, Modifier.padding(horizontal = 18.dp, vertical = 7.dp),
+                maxLines = 1, style = MaterialTheme.typography.bodySmall)
         }
     }
 }

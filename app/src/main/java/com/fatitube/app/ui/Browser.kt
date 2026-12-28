@@ -8,6 +8,8 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import com.fatitube.app.Downloads
+import com.fatitube.app.AdBlocker
+import com.fatitube.app.BrowserHistory
 import com.fatitube.app.Media
 import android.annotation.SuppressLint
 import android.app.Activity
@@ -194,11 +196,13 @@ fun BrowserScreen(vm: MainViewModel) {
                                 r.url.scheme !in listOf("http", "https")
                             override fun onPageStarted(v: WebView, url: String, icon: Bitmap?) {
                                 address = url
+                                BrowserHistory.add(activity.applicationContext, url)
                                 found.clear()
                                 if (Media.isMedia(url)) detected(url)
                             }
                             override fun shouldInterceptRequest(v: WebView, r: WebResourceRequest): WebResourceResponse? {
                                 val url = r.url.toString()
+                                if (vm.adBlockEnabled && AdBlocker.shouldBlock(url)) return AdBlocker.emptyResponse()
                                 if (Media.isMedia(url)) v.post { detected(url) }
                                 return null
                             }
