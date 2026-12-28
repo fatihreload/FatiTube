@@ -1,5 +1,14 @@
 package com.fatitube.app.ui
 
+import android.Manifest
+import android.os.Build
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import com.fatitube.app.Downloads
+import com.fatitube.app.Media
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.graphics.Bitmap
@@ -85,6 +94,16 @@ fun BrowserScreen(vm: MainViewModel) {
     var fullscreen by remember { mutableStateOf<View?>(null) }
     var fullscreenCallback by remember { mutableStateOf<WebChromeClient.CustomViewCallback?>(null) }
 
+    val found = remember { mutableStateListOf<Pair<String, String>>() }
+    var choose by remember { mutableStateOf(false) }
+    val notify = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
+    fun detected(url: String, name: String = Media.fileName(url)) {
+        if (found.none { it.first == url }) {
+            if (found.size >= 20) found.removeAt(0)
+            found.add(url to name)
+        }
+    }
+
     fun bars(hide: Boolean) {
         val c = WindowCompat.getInsetsController(activity.window, activity.window.decorView)
         c.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
@@ -118,6 +137,25 @@ fun BrowserScreen(vm: MainViewModel) {
         vm.pendingUrl?.let { view.loadUrl(it); vm.pendingUrl = null }
     }
 
+    if (choose) AlertDialog(
+        onDismissRequest = { choose = false },
+        title = { Text("Pilih file") },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                Text("Unduh hanya konten yang diizinkan pemiliknya.")
+                found.forEach { (url, name) ->
+                    TextButton({
+                        if (Build.VERSION.SDK_INT >= 33) notify.launch(Manifest.permission.POST_NOTIFICATIONS)
+                        Downloads.add(activity.applicationContext, url, name, web?.settings?.userAgentString.orEmpty())
+                        choose = false
+                        Toast.makeText(activity, "Ditambahkan ke Download", Toast.LENGTH_SHORT).show()
+                    }) { Text(name) }
+                }
+            }
+        },
+        confirmButton = { TextButton({ choose = false }) { Text("Tutup") } }
+    )
+
     Column(Modifier.fillMaxSize()) {
         Glass(Modifier.fillMaxWidth(), corner = 22.dp) {
             SearchField(address, "Cari atau ketik alamat", { address = it }) {
@@ -139,9 +177,10 @@ fun BrowserScreen(vm: MainViewModel) {
             if (progress < 100) LinearProgressIndicator({ progress / 100f }, Modifier.fillMaxWidth())
         }
         Spacer(Modifier.height(8.dp))
+        Box(Modifier.fillMaxWidth().weight(1f)) {
         key(generation) {
             AndroidView(
-                modifier = Modifier.fillMaxWidth().weight(1f),
+                modifier = Modifier.fillMaxSize(),
                 factory = { context ->
                     WebView(context).apply {
                         layoutParams = ViewGroup.LayoutParams(-1, -1)
@@ -153,7 +192,16 @@ fun BrowserScreen(vm: MainViewModel) {
                             // Skema seperti intent:// atau market:// diabaikan agar tidak crash.
                             override fun shouldOverrideUrlLoading(v: WebView, r: WebResourceRequest) =
                                 r.url.scheme !in listOf("http", "https")
-                            override fun onPageStarted(v: WebView, url: String, icon: Bitmap?) { address = url }
+                            override fun onPageStarted(v: WebView, url: String, icon: Bitmap?) {
+                                address = url
+                                found.clear()
+                                if (Media.isMedia(url)) detected(url)
+                            }
+                            override fun shouldInterceptRequest(v: WebView, r: WebResourceRequest): WebResourceResponse? {
+                                val url = r.url.toString()
+                                if (Media.isMedia(url)) v.post { detected(url) }
+                                return null
+                            }
                             override fun doUpdateVisitedHistory(v: WebView, url: String, reload: Boolean) {
                                 address = url
                                 canBack = v.canGoBack()
@@ -180,6 +228,14 @@ fun BrowserScreen(vm: MainViewModel) {
                             }
                             override fun onHideCustomView() = exitFullscreen()
                         }
+                        setDownloadListener { url, _, disposition, mime, _ ->
+                            val type = mime.orEmpty()
+                            val media = type.startsWith("video/") || type.startsWith("audio/") || Media.isMedia(url)
+                            if (media && url.startsWith("https://") && !Media.blocked(url) && !Media.blocked(address)) {
+                                detected(url, Media.fileName(URLUtil.guessFileName(url, disposition, mime)))
+                                choose = true
+                            }
+                        }
                         val restored = vm.webState?.let { restoreState(it) }
                         if (restored == null && vm.pendingUrl == null) loadUrl("https://www.google.com")
                         web = this
@@ -191,6 +247,15 @@ fun BrowserScreen(vm: MainViewModel) {
                     view.destroy()
                 }
             )
+        }
+        if (found.isNotEmpty() && !Media.blocked(address)) {
+            ExtendedFloatingActionButton(
+                onClick = { choose = true },
+                modifier = Modifier.align(Alignment.BottomEnd).padding(12.dp),
+                icon = { Icon(Icons.Rounded.Download, null) },
+                text = { Text("Unduh (${found.size})") }
+            )
+        }
         }
     }
 }

@@ -63,7 +63,7 @@ fun FatiApp(vm: MainViewModel) {
                             Info(Icons.Rounded.VideoLibrary, "Koleksi", "Video dan audio tersimpan.") { tab = Tab.LIBRARY }
                         }
                         Tab.BROWSER -> Unit
-                        Tab.DOWNLOAD -> Info(Icons.Rounded.Download, "Belum ada unduhan", "Download manager hadir di Tahap 3.")
+                        Tab.DOWNLOAD -> DownloadList()
                         Tab.LIBRARY -> Info(Icons.Rounded.VideoLibrary, "Koleksi masih kosong", "Pemutar hadir di Tahap 4.")
                         Tab.SETTINGS -> ThemePicker(vm)
                     }
