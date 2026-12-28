@@ -41,6 +41,13 @@ fun FatiApp(vm: MainViewModel) {
 
     val open: (String) -> Unit = { vm.pendingUrl = it; tab = Tab.BROWSER }
 
+    var playing by rememberSaveable { mutableStateOf<String?>(null) }
+    val current = playing
+    if (current != null) {
+        PlayerScreen(current) { playing = null }
+        return
+    }
+
     LiquidBackground {
         Column(Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = 16.dp)) {
             Text(
@@ -64,7 +71,7 @@ fun FatiApp(vm: MainViewModel) {
                         }
                         Tab.BROWSER -> Unit
                         Tab.DOWNLOAD -> DownloadList()
-                        Tab.LIBRARY -> Info(Icons.Rounded.VideoLibrary, "Koleksi masih kosong", "Pemutar hadir di Tahap 4.")
+                        Tab.LIBRARY -> Library { playing = it }
                         Tab.SETTINGS -> ThemePicker(vm)
                     }
                 }
