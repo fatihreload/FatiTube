@@ -1,6 +1,6 @@
 package com.fatitube.app
 
-import android.net.Uri
+import java.net.URI
 
 /**
  * Safe direct-media resolver. It accepts ordinary HTTPS media-file URLs only;
@@ -21,17 +21,21 @@ object VideoEngine {
     )
 
     fun resolve(input: String): ResolvedVideo? {
-        val uri = runCatching { Uri.parse(input.trim()) }.getOrNull() ?: return null
+        val uri = runCatching { URI(input.trim()) }.getOrNull() ?: return null
         if (!uri.scheme.equals("https", true)) return null
+        // A direct media URL must have a real host and must not contain user-info.
         val host = uri.host?.lowercase() ?: return null
+        if (uri.rawUserInfo != null) return null
         if (blockedHosts.any { host == it || host.endsWith(".$it") }) return null
-        val ext = uri.lastPathSegment?.substringAfterLast('.', "")?.lowercase().orEmpty()
+        val lastSegment = uri.path?.substringAfterLast('/')?.takeIf { it.isNotBlank() }
+            ?: return null
+        val ext = lastSegment.substringAfterLast('.', "").lowercase()
         val mime = when {
             ext in videoExtensions -> "video/*"
             ext in audioExtensions -> "audio/*"
             else -> return null
         }
-        val title = uri.lastPathSegment.orEmpty().ifBlank { "Media FatiTube" }
+        val title = lastSegment.ifBlank { "Media FatiTube" }
         return ResolvedVideo(uri.toString(), title, mime)
     }
 }
