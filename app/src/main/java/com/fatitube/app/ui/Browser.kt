@@ -237,41 +237,58 @@ fun BrowserScreen(vm: MainViewModel, onPlay: (String) -> Unit) {
         confirmButton = { TextButton({ choose = false }) { Text("Tutup") } }
     )
 
-    Column(Modifier.fillMaxSize().padding(horizontal = 14.dp)) {
-        Row(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text("Jelajahi", style = MaterialTheme.typography.headlineMedium, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
-                Text("Temukan video favoritmu", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            FilledTonalIconButton(onClick = { choose = true }, enabled = found.isNotEmpty()) {
-                Icon(Icons.Rounded.VideoLibrary, "Media terdeteksi")
-            }
-        }
-        Glass(Modifier.fillMaxWidth(), corner = 24.dp) {
-            Row(Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, top = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Rounded.Language, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(start = 8.dp).size(21.dp))
-                SearchField(address, "Cari atau ketik alamat", { address = it }) { web?.loadUrl(Urls.fromInput(address)) }
-            }
-            Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 2.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
-                IconButton({ web?.goBack() }, enabled = canBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Kembali") }
-                IconButton({ web?.goForward() }, enabled = canForward) { Icon(Icons.AutoMirrored.Rounded.ArrowForward, "Maju") }
-                IconButton({ if (progress < 100) web?.stopLoading() else web?.reload() }) {
-                    if (progress < 100) Icon(Icons.Rounded.Close, "Berhenti") else Icon(Icons.Rounded.Refresh, "Muat ulang")
+    Column(Modifier.fillMaxSize().padding(horizontal = 10.dp)) {
+        // Compact browser toolbar: maximize the video page so users can watch
+        // and scroll to another video without the page being squeezed into a card.
+        Glass(Modifier.fillMaxWidth(), corner = 22.dp) {
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 2.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                IconButton(onClick = { web?.goBack() }, enabled = canBack) {
+                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Kembali")
                 }
-                IconButton({ web?.loadUrl("https://www.google.com") }) { Icon(Icons.Rounded.Home, "Beranda browser") }
+                SearchField(
+                    address,
+                    "Cari video atau tempel tautan",
+                    { address = it }
+                ) { web?.loadUrl(Urls.fromInput(address)) }
+                IconButton(
+                    onClick = { if (progress < 100) web?.stopLoading() else web?.reload() }
+                ) {
+                    if (progress < 100) Icon(Icons.Rounded.Close, "Berhenti")
+                    else Icon(Icons.Rounded.Refresh, "Muat ulang")
+                }
+                IconButton(onClick = { choose = true }, enabled = found.isNotEmpty()) {
+                    Icon(Icons.Rounded.VideoLibrary, "Media terdeteksi")
+                }
             }
-            if (progress < 100) LinearProgressIndicator({ progress / 100f }, Modifier.fillMaxWidth())
+            if (progress < 100) {
+                LinearProgressIndicator({ progress / 100f }, Modifier.fillMaxWidth())
+            }
         }
-        Row(Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 9.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(
+            Modifier.fillMaxWidth().padding(top = 7.dp, bottom = 7.dp),
+            horizontalArrangement = Arrangement.spacedBy(7.dp)
+        ) {
             sites.forEach { (name, url) ->
-                val icon = when (name) { "YouTube" -> Icons.Rounded.PlayCircle; "TikTok" -> Icons.Rounded.MusicNote; else -> Icons.Rounded.CameraAlt }
-                FilledTonalButton(onClick = { web?.loadUrl(url) }, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 7.dp), modifier = Modifier.weight(1f)) {
-                    Icon(icon, null, modifier = Modifier.size(17.dp)); Spacer(Modifier.width(5.dp))
-                    Text(name, style = MaterialTheme.typography.labelMedium, maxLines = 1)
+                val icon = when (name) {
+                    "YouTube" -> Icons.Rounded.PlayCircle
+                    "TikTok" -> Icons.Rounded.MusicNote
+                    else -> Icons.Rounded.CameraAlt
+                }
+                FilledTonalButton(
+                    onClick = { web?.loadUrl(url) },
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 5.dp),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Icon(icon, null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text(name, style = MaterialTheme.typography.labelSmall, maxLines = 1)
                 }
             }
         }
-        Box(Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(24.dp))) {
+        Box(Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(22.dp))) {
             key(generation) {
                 AndroidView(modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(24.dp)), factory = { context ->
                     WebView(context).apply {
