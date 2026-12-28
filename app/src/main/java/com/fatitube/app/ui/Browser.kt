@@ -20,6 +20,8 @@ import android.view.ViewGroup
 import android.webkit.*
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -168,32 +170,43 @@ fun BrowserScreen(vm: MainViewModel, onPlay: (String) -> Unit) {
         confirmButton = { TextButton({ choose = false }) { Text("Tutup") } }
     )
 
-    Column(Modifier.fillMaxSize()) {
-        Glass(Modifier.fillMaxWidth(), corner = 22.dp) {
-            SearchField(address, "Cari atau ketik alamat", { address = it }) {
-                web?.loadUrl(Urls.fromInput(address))
+    Column(Modifier.fillMaxSize().padding(horizontal = 14.dp)) {
+        Row(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("Jelajahi", style = MaterialTheme.typography.headlineMedium, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+                Text("Temukan video favoritmu", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            Row(Modifier.fillMaxWidth(), Arrangement.SpaceEvenly, Alignment.CenterVertically) {
-                IconButton({ web?.goBack() }, enabled = canBack) {
-                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Kembali")
-                }
-                IconButton({ web?.goForward() }, enabled = canForward) {
-                    Icon(Icons.AutoMirrored.Rounded.ArrowForward, "Maju")
-                }
+            FilledTonalIconButton(onClick = { choose = true }, enabled = found.isNotEmpty()) {
+                Icon(Icons.Rounded.VideoLibrary, "Media terdeteksi")
+            }
+        }
+        Glass(Modifier.fillMaxWidth(), corner = 24.dp) {
+            Row(Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, top = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Rounded.Language, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(start = 8.dp).size(21.dp))
+                SearchField(address, "Cari atau ketik alamat", { address = it }) { web?.loadUrl(Urls.fromInput(address)) }
+            }
+            Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 2.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
+                IconButton({ web?.goBack() }, enabled = canBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Kembali") }
+                IconButton({ web?.goForward() }, enabled = canForward) { Icon(Icons.AutoMirrored.Rounded.ArrowForward, "Maju") }
                 IconButton({ if (progress < 100) web?.stopLoading() else web?.reload() }) {
-                    if (progress < 100) Icon(Icons.Rounded.Close, "Berhenti")
-                    else Icon(Icons.Rounded.Refresh, "Muat ulang")
+                    if (progress < 100) Icon(Icons.Rounded.Close, "Berhenti") else Icon(Icons.Rounded.Refresh, "Muat ulang")
                 }
-                IconButton({ web?.loadUrl("https://www.google.com") }) { Icon(Icons.Rounded.Home, "Google") }
+                IconButton({ web?.loadUrl("https://www.google.com") }) { Icon(Icons.Rounded.Home, "Beranda browser") }
             }
             if (progress < 100) LinearProgressIndicator({ progress / 100f }, Modifier.fillMaxWidth())
         }
-        Spacer(Modifier.height(8.dp))
-        Box(Modifier.fillMaxWidth().weight(1f)) {
-        key(generation) {
-            AndroidView(
-                modifier = Modifier.fillMaxSize(),
-                factory = { context ->
+        Row(Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 9.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            sites.forEach { (name, url) ->
+                val icon = when (name) { "YouTube" -> Icons.Rounded.PlayCircle; "TikTok" -> Icons.Rounded.MusicNote; else -> Icons.Rounded.CameraAlt }
+                FilledTonalButton(onClick = { web?.loadUrl(url) }, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 7.dp), modifier = Modifier.weight(1f)) {
+                    Icon(icon, null, modifier = Modifier.size(17.dp)); Spacer(Modifier.width(5.dp))
+                    Text(name, style = MaterialTheme.typography.labelMedium, maxLines = 1)
+                }
+            }
+        }
+        Box(Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(24.dp))) {
+            key(generation) {
+                AndroidView(modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(24.dp)), factory = { context ->
                     WebView(context).apply {
                         layoutParams = ViewGroup.LayoutParams(-1, -1)
                         settings.javaScriptEnabled = true
@@ -201,28 +214,18 @@ fun BrowserScreen(vm: MainViewModel, onPlay: (String) -> Unit) {
                         settings.allowFileAccess = false
                         settings.allowContentAccess = false
                         webViewClient = object : WebViewClient() {
-                            // Skema seperti intent:// atau market:// diabaikan agar tidak crash.
                             override fun shouldOverrideUrlLoading(v: WebView, r: WebResourceRequest): Boolean {
                                 val target = r.url.toString()
-                                // Buka berkas media langsung di pemutar FatiTube, bukan di halaman WebView.
-                                if (VideoEngine.resolve(target) != null) {
-                                    v.post { onPlay(target) }
-                                    return true
-                                }
+                                if (VideoEngine.resolve(target) != null) { v.post { onPlay(target) }; return true }
                                 return r.url.scheme !in listOf("http", "https")
                             }
                             @Deprecated("Deprecated in Android WebView API")
                             override fun shouldOverrideUrlLoading(v: WebView, url: String): Boolean {
-                                if (VideoEngine.resolve(url) != null) {
-                                    v.post { onPlay(url) }
-                                    return true
-                                }
+                                if (VideoEngine.resolve(url) != null) { v.post { onPlay(url) }; return true }
                                 return !url.startsWith("https://") && !url.startsWith("http://")
                             }
                             override fun onPageStarted(v: WebView, url: String, icon: Bitmap?) {
-                                address = url
-                                BrowserHistory.add(activity.applicationContext, url)
-                                found.clear()
+                                address = url; BrowserHistory.add(activity.applicationContext, url); found.clear()
                                 if (Media.isMedia(url)) detected(url)
                             }
                             override fun shouldInterceptRequest(v: WebView, r: WebResourceRequest): WebResourceResponse? {
@@ -232,84 +235,52 @@ fun BrowserScreen(vm: MainViewModel, onPlay: (String) -> Unit) {
                                 return null
                             }
                             override fun doUpdateVisitedHistory(v: WebView, url: String, reload: Boolean) {
-                                address = url
-                                canBack = v.canGoBack()
-                                canForward = v.canGoForward()
+                                address = url; canBack = v.canGoBack(); canForward = v.canGoForward()
                             }
                             override fun onRenderProcessGone(v: WebView, d: RenderProcessGoneDetail): Boolean {
-                                vm.webState = null
-                                vm.pendingUrl = address
-                                v.tag = "crash"
-                                web = null
-                                generation++
-                                return true
+                                vm.webState = null; vm.pendingUrl = address; v.tag = "crash"; web = null; generation++; return true
                             }
                         }
                         webChromeClient = object : WebChromeClient() {
                             override fun onProgressChanged(v: WebView, p: Int) { progress = p }
                             override fun onShowCustomView(view: View, callback: CustomViewCallback) {
-                                exitFullscreen()
-                                view.setBackgroundColor(android.graphics.Color.BLACK)
+                                exitFullscreen(); view.setBackgroundColor(android.graphics.Color.BLACK)
                                 (activity.window.decorView as ViewGroup).addView(view, ViewGroup.LayoutParams(-1, -1))
-                                fullscreen = view
-                                fullscreenCallback = callback
-                                bars(true)
+                                fullscreen = view; fullscreenCallback = callback; bars(true)
                             }
                             override fun onHideCustomView() = exitFullscreen()
                         }
                         setDownloadListener { url, _, disposition, mime, _ ->
-                            val type = mime.orEmpty()
-                            val media = type.startsWith("video/") || type.startsWith("audio/") || Media.isMedia(url)
+                            val type = mime.orEmpty(); val media = type.startsWith("video/") || type.startsWith("audio/") || Media.isMedia(url)
                             if (media && url.startsWith("https://") && !Media.blocked(url) && !Media.blocked(address)) {
-                                detected(url, Media.fileName(URLUtil.guessFileName(url, disposition, mime)))
-                                choose = true
+                                detected(url, Media.fileName(URLUtil.guessFileName(url, disposition, mime))); choose = true
                             }
                         }
                         val restored = vm.webState?.let { restoreState(it) }
                         if (restored == null && vm.pendingUrl == null) loadUrl("https://www.google.com")
                         web = this
                     }
-                },
-                onRelease = { view ->
+                }, onRelease = { view ->
                     exitFullscreen()
                     if (view.tag != "crash") vm.webState = Bundle().also { view.saveState(it) }
                     view.destroy()
-                }
-            )
-        }
-        if (found.isNotEmpty() && !Media.blocked(address)) {
-            Glass(
-                Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(10.dp),
-                corner = 20.dp
-            ) {
-                Row(
-                    Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(Modifier.weight(1f)) {
-                        Text("Media terdeteksi", style = MaterialTheme.typography.titleSmall)
-                        Text(
-                            "${found.size} berkas dari halaman ini",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    TextButton(onClick = { choose = true }) {
-                        Icon(Icons.Rounded.VideoLibrary, null)
-                        Spacer(Modifier.width(5.dp))
-                        Text("Lihat")
-                    }
-                    Button(onClick = {
-                        val playable = found.lastOrNull { VideoEngine.resolve(it.first) != null }
-                        if (playable != null) onPlay(playable.first) else choose = true
-                    }) {
-                        Icon(Icons.Rounded.PlayArrow, null)
-                        Spacer(Modifier.width(4.dp))
-                        Text("Putar")
+                })
+            }
+            if (found.isNotEmpty() && !Media.blocked(address)) {
+                Glass(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(10.dp), corner = 20.dp) {
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Media terdeteksi", style = MaterialTheme.typography.titleSmall)
+                            Text("${found.size} berkas dari halaman ini", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        TextButton(onClick = { choose = true }) { Icon(Icons.Rounded.VideoLibrary, null); Spacer(Modifier.width(5.dp)); Text("Lihat") }
+                        Button(onClick = {
+                            val playable = found.lastOrNull { VideoEngine.resolve(it.first) != null }
+                            if (playable != null) onPlay(playable.first) else choose = true
+                        }) { Icon(Icons.Rounded.PlayArrow, null); Spacer(Modifier.width(4.dp)); Text("Putar") }
                     }
                 }
             }
-        }
         }
     }
 }
