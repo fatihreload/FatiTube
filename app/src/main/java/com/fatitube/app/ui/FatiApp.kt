@@ -137,6 +137,7 @@ private fun SettingsScreen(vm: MainViewModel) {
     ) {
         SettingsHeading("Tampilan", "Atur tampilan FatiTube")
         ThemePicker(vm)
+        YouTubeKeyCard()
 
         SettingsHeading("Privasi dan keamanan", "Kontrol perlindungan saat menjelajah")
         Glass(Modifier.fillMaxWidth()) {
@@ -211,7 +212,7 @@ private fun SettingsScreen(vm: MainViewModel) {
 
         SettingsHeading("Tentang", "Informasi aplikasi")
         Glass(Modifier.fillMaxWidth()) {
-            SettingsInfoRow(Icons.Rounded.PlayCircle, "FatiTube", "Versi 0.8 · Android")
+            SettingsInfoRow(Icons.Rounded.PlayCircle, "FatiTube", "Versi 0.9 · Android")
             HorizontalDivider(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.10f))
             SettingsInfoRow(Icons.Rounded.Security, "Privasi", "Tidak menggunakan server akun sendiri")
         }

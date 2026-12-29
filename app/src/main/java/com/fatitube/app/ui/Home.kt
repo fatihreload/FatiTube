@@ -28,6 +28,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import com.fatitube.app.MainViewModel
 import com.fatitube.app.Urls
+import com.fatitube.app.YouTube
 import java.net.URLEncoder
 
 private enum class Page { HOME, SEARCH, WEB }
@@ -66,6 +67,7 @@ fun DiscoverScreen(vm: MainViewModel, onPlayUrl: (String) -> Unit) {
     var query by rememberSaveable { mutableStateOf("") }
     var searched by rememberSaveable { mutableStateOf("") }
     var resultTab by rememberSaveable { mutableStateOf("Semua") }
+    var watching by rememberSaveable { mutableStateOf(false) }
     var recent by remember { mutableStateOf(readRecent(context)) }
 
     fun saveRecent(list: List<String>) { recent = list.take(20); writeRecent(context, list) }
@@ -73,13 +75,15 @@ fun DiscoverScreen(vm: MainViewModel, onPlayUrl: (String) -> Unit) {
     fun search(text: String) {
         val clean = text.trim()
         if (clean.isEmpty()) return
-        query = clean; searched = clean; resultTab = "Semua"
+        query = clean; searched = clean; resultTab = "Semua"; watching = false
         saveRecent(listOf(clean) + recent.filter { it != clean })
         val url = Urls.fromInput(clean)
         if (url.startsWith("https://www.google.com/search")) page = Page.WEB else browse(url)
     }
 
-    BackHandler(enabled = page != Page.HOME) { page = Page.HOME }
+    BackHandler(enabled = page != Page.HOME) {
+        if (watching) watching = false else page = Page.HOME
+    }
 
     Column(Modifier.fillMaxSize()) {
         when (page) {
@@ -176,20 +180,25 @@ fun DiscoverScreen(vm: MainViewModel, onPlayUrl: (String) -> Unit) {
             }
             Page.WEB -> {
                 if (searched.isNotEmpty()) {
-                    val tabs = listOf("Semua", "Google", "YouTube", "Instagram", "TikTok", "Facebook")
+                    val tabs = listOf("Semua", "Arsip", "Google", "YouTube", "Instagram", "TikTok", "Facebook")
                     ScrollableTabRow(tabs.indexOf(resultTab), containerColor = Color.Transparent, edgePadding = 8.dp) {
                         tabs.forEach { name ->
                             Tab(resultTab == name, { resultTab = name
-                                if (name != "Semua") browse(resultUrl(name, searched)) },
+                                watching = false
+                                if (name != "Semua" && name != "Arsip") browse(resultUrl(name, searched)) },
                                 text = { Text(name) })
                         }
                     }
                 }
+                if (watching) TextButton({ watching = false }) { Text("← Kembali ke hasil") }
                 Box(Modifier.weight(1f)) {
-                    // Kata kunci di tab Semua tampil sebagai daftar media; tautan tetap ke browser.
-                    if (resultTab == "Semua" && searched.isNotEmpty() &&
-                        Urls.fromInput(searched).startsWith("https://www.google.com/search")
-                    ) ArchiveResults(searched)
+                    // Kata kunci tampil sebagai daftar media; tautan dan video terpilih dibuka di browser.
+                    val words = Urls.fromInput(searched).startsWith("https://www.google.com/search")
+                    val hasKey = YouTube.key(context).isNotEmpty()
+                    if (words && resultTab == "Semua" && hasKey && vm.pendingUrl == null && !watching)
+                        YouTubeResults(searched) { watching = true; vm.pendingUrl = it }
+                    else if (words && (resultTab == "Arsip" || resultTab == "Semua" && !hasKey))
+                        ArchiveResults(searched)
                     else BrowserScreen(vm, onPlayUrl)
                 }
             }
