@@ -44,6 +44,7 @@ private val siteList = listOf(
 private fun resultUrl(tab: String, query: String): String {
     val q = URLEncoder.encode(query, "UTF-8")
     return when (tab) {
+        "Google" -> "https://www.google.com/search?q=$q"
         "YouTube" -> Urls.videoSearch(query)
         "Instagram" -> "https://www.google.com/search?q=site%3Ainstagram.com+$q"
         "TikTok" -> "https://www.tiktok.com/search?q=$q"
@@ -74,7 +75,8 @@ fun DiscoverScreen(vm: MainViewModel, onPlayUrl: (String) -> Unit) {
         if (clean.isEmpty()) return
         query = clean; searched = clean; resultTab = "Semua"
         saveRecent(listOf(clean) + recent.filter { it != clean })
-        browse(resultUrl("Semua", clean))
+        val url = Urls.fromInput(clean)
+        if (url.startsWith("https://www.google.com/search")) page = Page.WEB else browse(url)
     }
 
     BackHandler(enabled = page != Page.HOME) { page = Page.HOME }
@@ -174,15 +176,22 @@ fun DiscoverScreen(vm: MainViewModel, onPlayUrl: (String) -> Unit) {
             }
             Page.WEB -> {
                 if (searched.isNotEmpty()) {
-                    val tabs = listOf("Semua", "YouTube", "Instagram", "TikTok", "Facebook")
+                    val tabs = listOf("Semua", "Google", "YouTube", "Instagram", "TikTok", "Facebook")
                     ScrollableTabRow(tabs.indexOf(resultTab), containerColor = Color.Transparent, edgePadding = 8.dp) {
                         tabs.forEach { name ->
-                            Tab(resultTab == name, { resultTab = name; browse(resultUrl(name, searched)) },
+                            Tab(resultTab == name, { resultTab = name
+                                if (name != "Semua") browse(resultUrl(name, searched)) },
                                 text = { Text(name) })
                         }
                     }
                 }
-                Box(Modifier.weight(1f)) { BrowserScreen(vm, onPlayUrl) }
+                Box(Modifier.weight(1f)) {
+                    // Kata kunci di tab Semua tampil sebagai daftar media; tautan tetap ke browser.
+                    if (resultTab == "Semua" && searched.isNotEmpty() &&
+                        Urls.fromInput(searched).startsWith("https://www.google.com/search")
+                    ) ArchiveResults(searched)
+                    else BrowserScreen(vm, onPlayUrl)
+                }
             }
         }
     }

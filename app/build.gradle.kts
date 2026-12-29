@@ -10,8 +10,8 @@ android {
         applicationId = "com.fatitube.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 9
-        versionName = "0.7"
+        versionCode = 10
+        versionName = "0.8"
     }
     buildFeatures { compose = true }
     compileOptions {
@@ -33,5 +33,6 @@ dependencies {
     implementation("androidx.media3:media3-exoplayer:1.5.1")
     implementation("androidx.media3:media3-session:1.5.1")
     implementation("androidx.media3:media3-ui:1.5.1")
+    implementation("io.coil-kt:coil-compose:2.7.0")
     testImplementation("junit:junit:4.13.2")
 }

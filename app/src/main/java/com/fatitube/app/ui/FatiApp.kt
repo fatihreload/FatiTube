@@ -211,7 +211,7 @@ private fun SettingsScreen(vm: MainViewModel) {
 
         SettingsHeading("Tentang", "Informasi aplikasi")
         Glass(Modifier.fillMaxWidth()) {
-            SettingsInfoRow(Icons.Rounded.PlayCircle, "FatiTube", "Versi 0.7 · Android")
+            SettingsInfoRow(Icons.Rounded.PlayCircle, "FatiTube", "Versi 0.8 · Android")
             HorizontalDivider(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.10f))
             SettingsInfoRow(Icons.Rounded.Security, "Privasi", "Tidak menggunakan server akun sendiri")
         }
