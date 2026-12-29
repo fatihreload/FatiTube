@@ -26,21 +26,20 @@ import androidx.compose.ui.unit.sp
 import com.fatitube.app.MainViewModel
 import com.fatitube.app.BrowserHistory
 import com.fatitube.app.ThemeMode
+import com.fatitube.app.Downloads
+import com.fatitube.app.Status
 
-private enum class Tab(val title: String, val icon: ImageVector) {
-    HOME("Beranda", Icons.Rounded.Home),
-    BROWSER("Browser", Icons.Rounded.Language),
-    DOWNLOAD("Download", Icons.Rounded.Download),
-    LIBRARY("Koleksi", Icons.Rounded.VideoLibrary),
+private enum class Menu(val title: String, val icon: ImageVector) {
+    DISCOVER("Unduh", Icons.Rounded.Search),
+    PLAY("Putar", Icons.Rounded.VideoLibrary),
     SETTINGS("Pengaturan", Icons.Rounded.Settings)
 }
 
 @Composable
 fun FatiApp(vm: MainViewModel) {
-    var tab by rememberSaveable { mutableStateOf(Tab.HOME) }
-    BackHandler(enabled = tab != Tab.HOME) { tab = Tab.HOME }
-
-    val open: (String) -> Unit = { vm.pendingUrl = it; tab = Tab.BROWSER }
+    var tab by rememberSaveable { mutableStateOf(Menu.DISCOVER) }
+    var downloads by rememberSaveable { mutableStateOf(false) }
+    BackHandler(enabled = tab != Menu.DISCOVER) { tab = Menu.DISCOVER }
 
     var playing by rememberSaveable { mutableStateOf<String?>(null) }
     var playingUrl by rememberSaveable { mutableStateOf<String?>(null) }
@@ -57,56 +56,23 @@ fun FatiApp(vm: MainViewModel) {
 
     LiquidBackground {
         Column(Modifier.fillMaxSize().safeDrawingPadding()) {
-            if (tab != Tab.BROWSER) {
-                Text(
-                    if (tab == Tab.HOME) "FatiTube" else tab.title,
-                    style = MaterialTheme.typography.headlineMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onBackground,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp)
-                )
-            }
-            Crossfade(
-                tab,
-                Modifier.weight(1f).then(if (tab == Tab.BROWSER) Modifier else Modifier.padding(horizontal = 16.dp)),
-                label = "tab"
-            ) { current ->
-                if (current == Tab.BROWSER) BrowserScreen(vm) { playingUrl = it }
+            Crossfade(tab, Modifier.weight(1f), label = "menu") { current ->
+                if (current == Menu.DISCOVER) DiscoverScreen(vm) { playingUrl = it }
                 else Column(
-                    Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
+                    Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    when (current) {
-                        Tab.HOME -> {
-                            HomeSearch(open)
-                            Info(Icons.Rounded.VideoLibrary, "Mesin video FatiTube", "Putar dan unduh tautan media langsung dari sumber yang mengizinkan. YouTube dan platform lain tetap mengikuti batasan resminya.") { tab = Tab.BROWSER }
-                            Info(Icons.Rounded.Download, "Unduhan", "Lihat antrean unduhan.") { tab = Tab.DOWNLOAD }
-                            Info(Icons.Rounded.VideoLibrary, "Koleksi", "Video dan audio tersimpan.") { tab = Tab.LIBRARY }
+                    if (current == Menu.PLAY) {
+                        TabRow(if (downloads) 1 else 0, containerColor = Color.Transparent) {
+                            androidx.compose.material3.Tab(!downloads, { downloads = false }, text = { Text("Koleksi") })
+                            androidx.compose.material3.Tab(downloads, { downloads = true }, text = { Text("Unduhan") })
                         }
-                        Tab.BROWSER -> Unit
-                        Tab.DOWNLOAD -> DownloadList()
-                        Tab.LIBRARY -> Library { playing = it }
-                        Tab.SETTINGS -> SettingsScreen(vm)
-                    }
+                        if (downloads) DownloadList() else Library { playing = it }
+                    } else SettingsScreen(vm)
                 }
             }
             Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
                 NavBar(tab) { tab = it }
-            }
-        }
-    }
-}
-
-@Composable
-private fun Info(icon: ImageVector, title: String, body: String, onClick: (() -> Unit)? = null) {
-    Glass(Modifier.fillMaxWidth()) {
-        val click = if (onClick != null) Modifier.selectable(false, role = Role.Button, onClick = onClick) else Modifier
-        Row(click.fillMaxWidth().padding(20.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(icon, null, Modifier.size(32.dp), tint = MaterialTheme.colorScheme.primary)
-            Spacer(Modifier.width(16.dp))
-            Column {
-                Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                Text(body, style = MaterialTheme.typography.bodyMedium)
             }
         }
     }
@@ -131,21 +97,27 @@ private fun ThemePicker(vm: MainViewModel) {
 }
 
 @Composable
-private fun NavBar(selected: Tab, onSelect: (Tab) -> Unit) {
+private fun NavBar(selected: Menu, onSelect: (Menu) -> Unit) {
+    val context = androidx.compose.ui.platform.LocalContext.current.applicationContext
+    LaunchedEffect(Unit) { Downloads.load(context) }
+    val items by Downloads.items.collectAsState()
+    val active = items.count { it.status == Status.RUNNING || it.status == Status.QUEUED }
     Glass(Modifier.fillMaxWidth().padding(vertical = 8.dp), corner = 32.dp) {
         Row(Modifier.padding(6.dp)) {
-            Tab.entries.forEach { item ->
-                val active = item == selected
+            Menu.entries.forEach { item ->
+                val chosen = item == selected
                 val pill by animateColorAsState(
-                    if (active) Violet.copy(alpha = 0.28f) else Color.Transparent, label = "pill"
+                    if (chosen) Violet.copy(alpha = 0.28f) else Color.Transparent, label = "pill"
                 )
                 Column(
                     Modifier.weight(1f).clip(RoundedCornerShape(26.dp)).background(pill)
-                        .selectable(active, role = Role.Tab) { onSelect(item) }
+                        .selectable(chosen, role = Role.Tab) { onSelect(item) }
                         .padding(vertical = 8.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    Icon(item.icon, null)
+                    BadgedBox(badge = {
+                        if (item == Menu.PLAY && active > 0) Badge { Text("$active") }
+                    }) { Icon(item.icon, null) }
                     Text(item.title, fontSize = 10.sp, maxLines = 1)
                 }
             }
@@ -239,7 +211,7 @@ private fun SettingsScreen(vm: MainViewModel) {
 
         SettingsHeading("Tentang", "Informasi aplikasi")
         Glass(Modifier.fillMaxWidth()) {
-            SettingsInfoRow(Icons.Rounded.PlayCircle, "FatiTube", "Versi 0.5 · Android")
+            SettingsInfoRow(Icons.Rounded.PlayCircle, "FatiTube", "Versi 0.7 · Android")
             HorizontalDivider(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.10f))
             SettingsInfoRow(Icons.Rounded.Security, "Privasi", "Tidak menggunakan server akun sendiri")
         }
