@@ -237,58 +237,8 @@ fun BrowserScreen(vm: MainViewModel, onPlay: (String) -> Unit) {
         confirmButton = { TextButton({ choose = false }) { Text("Tutup") } }
     )
 
-    Column(Modifier.fillMaxSize().padding(horizontal = 10.dp)) {
-        // Compact browser toolbar: maximize the video page so users can watch
-        // and scroll to another video without the page being squeezed into a card.
-        Glass(Modifier.fillMaxWidth(), corner = 22.dp) {
-            Row(
-                Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 2.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                IconButton(onClick = { web?.goBack() }, enabled = canBack) {
-                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Kembali")
-                }
-                SearchField(
-                    address,
-                    "Cari video atau tempel tautan",
-                    { address = it }
-                ) { web?.loadUrl(Urls.fromInput(address)) }
-                IconButton(
-                    onClick = { if (progress < 100) web?.stopLoading() else web?.reload() }
-                ) {
-                    if (progress < 100) Icon(Icons.Rounded.Close, "Berhenti")
-                    else Icon(Icons.Rounded.Refresh, "Muat ulang")
-                }
-                IconButton(onClick = { choose = true }, enabled = found.isNotEmpty()) {
-                    Icon(Icons.Rounded.VideoLibrary, "Media terdeteksi")
-                }
-            }
-            if (progress < 100) {
-                LinearProgressIndicator({ progress / 100f }, Modifier.fillMaxWidth())
-            }
-        }
-        Row(
-            Modifier.fillMaxWidth().padding(top = 7.dp, bottom = 7.dp),
-            horizontalArrangement = Arrangement.spacedBy(7.dp)
-        ) {
-            sites.forEach { (name, url) ->
-                val icon = when (name) {
-                    "YouTube" -> Icons.Rounded.PlayCircle
-                    "TikTok" -> Icons.Rounded.MusicNote
-                    else -> Icons.Rounded.CameraAlt
-                }
-                FilledTonalButton(
-                    onClick = { web?.loadUrl(url) },
-                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 5.dp),
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Icon(icon, null, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(4.dp))
-                    Text(name, style = MaterialTheme.typography.labelSmall, maxLines = 1)
-                }
-            }
-        }
-        Box(Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(22.dp))) {
+    Column(Modifier.fillMaxSize()) {
+        Box(Modifier.fillMaxSize().weight(1f)) {
             key(generation) {
                 AndroidView(modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(24.dp)), factory = { context ->
                     WebView(context).apply {

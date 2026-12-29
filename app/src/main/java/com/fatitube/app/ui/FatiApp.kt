@@ -56,15 +56,21 @@ fun FatiApp(vm: MainViewModel) {
     }
 
     LiquidBackground {
-        Column(Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = 16.dp)) {
-            Text(
-                if (tab == Tab.HOME) "FatiTube" else tab.title,
-                style = MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onBackground,
-                modifier = Modifier.padding(vertical = 14.dp)
-            )
-            Crossfade(tab, Modifier.weight(1f), label = "tab") { current ->
+        Column(Modifier.fillMaxSize().safeDrawingPadding()) {
+            if (tab != Tab.BROWSER) {
+                Text(
+                    if (tab == Tab.HOME) "FatiTube" else tab.title,
+                    style = MaterialTheme.typography.headlineMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onBackground,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp)
+                )
+            }
+            Crossfade(
+                tab,
+                Modifier.weight(1f).then(if (tab == Tab.BROWSER) Modifier else Modifier.padding(horizontal = 16.dp)),
+                label = "tab"
+            ) { current ->
                 if (current == Tab.BROWSER) BrowserScreen(vm) { playingUrl = it }
                 else Column(
                     Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
@@ -84,7 +90,9 @@ fun FatiApp(vm: MainViewModel) {
                     }
                 }
             }
-            NavBar(tab) { tab = it }
+            Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+                NavBar(tab) { tab = it }
+            }
         }
     }
 }
